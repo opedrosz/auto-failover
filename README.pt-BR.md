@@ -50,3 +50,7 @@ dados sintéticos. Os 70 cenários adaptados usam simulações de provedor, cust
 projetos e capacidades. Nove regressões adicionais cobrem decisões e o adaptador
 de processos desativado. Nenhuma troca real ou preço foi homologado. Scripts de
 inicialização e adaptadores externos ficaram fora desta versão.
+
+## Coleção de pesquisa
+
+[Pesquisa AEGIS e Desktop Community](research/README.pt-BR.md): notas bilíngues, exemplos determinísticos e regressões. Sem inferência real ou fontes privadas.

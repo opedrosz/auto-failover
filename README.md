@@ -54,3 +54,7 @@ The 70 adapted legacy scenarios include test doubles for provider, project,
 capability and price checks. Nine additional tests cover decisions and the disabled
 process adapter. No live switch, external supervision or price was validated.
 The older launch scripts and live adapters are outside this source release.
+
+## Research collection
+
+[AEGIS Research and Desktop Community](research/README.md): bilingual research notes, deterministic examples and regression tests. No live inference or private sources.
