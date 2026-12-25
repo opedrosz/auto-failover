@@ -1,16 +1,3 @@
-#!/usr/bin/env python3
-"""
-Supervisor Independente - AUTO FAILOVER V1.0.4
-
-Processo supervisor separado da sessao de IA que executa a tarefa.
-Permanece capaz de detectar interrupcao, recuperar checkpoint e reiniciar
-a execucao com outro modelo mesmo que a sessao do OpenCode tenha perdido cota
-ou sido encerrada.
-
-Compativel com Windows: usa subprocess.Popen para processos filhos.
-Nao depende do modelo ativo para decidir a troca (logica deterministica).
-"""
-
 import json
 import logging
 import os
@@ -18,17 +5,18 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 
 logger = logging.getLogger('AutoFailover.Supervisor')
 
 class Supervisor:
     """Supervisor de processos para continuidade multiagente."""
 
-    def __init__(self, base_dir=None):
+    def __init__(self, base_dir=None, *, factory=None):
+        self.factory = factory
         self.base_dir = Path(base_dir) if base_dir else Path(
             os.environ.get('AUTO_FAILOVER_BASE',
-                           r'C:\Users\Pedro\AI-INFRASTRUCTURE\Auto-Failover'))
+                           '.auto-failover'))
         self.state_file = self.base_dir / 'data' / 'supervisor_state.json'
         self.state_file.parent.mkdir(parents=True, exist_ok=True)
         self.child_process = None
@@ -47,19 +35,24 @@ class Supervisor:
             json.dumps(self.state, ensure_ascii=False, indent=2), encoding='utf-8')
 
     def iniciar_processo(self, cmd, task_id, cwd=None):
-        """Iniciar um processo filho controlado (opencode run)."""
+        """Iniciar um processo filho controlado."""
+        if self.child_process is not None and self.child_process.poll() is None:
+            raise RuntimeError("one active child per supervisor")
+        if self.factory is None:
+            raise RuntimeError("no process adapter configured")
         creationflags = 0
         if sys.platform == 'win32':
             creationflags = subprocess.CREATE_NEW_PROCESS_GROUP
-        proc = subprocess.Popen(
+        proc = self.factory(
             cmd, cwd=cwd or str(self.base_dir),
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, creationflags=creationflags,
         )
+        self.active_task = task_id
         self.child_process = proc
         self.state['tarefas'][task_id] = {
-            'pid': proc.pid, 'cmd': cmd,
-            'iniciado_em': datetime.utcnow().isoformat(),
+            'pid': proc.pid,
+            'iniciado_em': datetime.now(timezone.utc).isoformat(),
             'status': 'em_andamento',
         }
         self._salvar_estado()
@@ -69,7 +62,7 @@ class Supervisor:
     def verificar_processo(self, task_id, timeout=0):
         """Verificar se o processo filho terminou e capturar saida."""
         info = self.state['tarefas'].get(task_id, {})
-        proc = self.child_process
+        proc = self.child_process if task_id == getattr(self, "active_task", None) else None
         if proc is None:
             return {"status": "sem_processo", "task_id": task_id}
         try:
@@ -78,8 +71,8 @@ class Supervisor:
             status = 'concluido' if code == 0 else 'falhou'
             self.state['tarefas'][task_id].update({
                 'status': status, 'returncode': code,
-                'stdout': stdout[-4000:], 'stderr': stderr[-2000:],
-                'finalizado_em': datetime.utcnow().isoformat(),
+
+                'finalizado_em': datetime.now(timezone.utc).isoformat(),
             })
             self._salvar_estado()
             return {
@@ -92,7 +85,7 @@ class Supervisor:
 
     def encerrar_processo(self, task_id, force=False):
         """Encerrar o processo filho controlado."""
-        proc = self.child_process
+        proc = self.child_process if task_id == getattr(self, "active_task", None) else None
         if proc is None or proc.poll() is not None:
             return {"encerrado": True, "motivo": "processo_ja_finalizado"}
         try:
@@ -100,7 +93,7 @@ class Supervisor:
                 proc.terminate()
             else:
                 proc.kill()
-            proc.wait(timeout=10)
+            proc.communicate(timeout=10)
             self.state['tarefas'][task_id]['status'] = 'interrompido'
             self._salvar_estado()
             return {"encerrado": True, "motivo": "terminate" if not force else "kill"}

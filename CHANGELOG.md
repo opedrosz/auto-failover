@@ -1,6 +1,13 @@
-﻿# Changelog
+# Changelog
 
-V1.0.4: homologacao limitada, supervisor independente, adaptador real OpenCode,
-70 cenarios, demo multiagente, correcao de 17 bugs reais.
-V1.0.3: 15 componentes (contudo com erros de sintaxe nao detectados).
-V1.0.2: prototipo inicial.
+## 1.1.0-rc.1 · Experimental offline candidate
+
+- Replaced machine-specific configuration and real provider data with synthetic inputs.
+- Removed live adapters, launchers, operational reports and import-time singletons.
+- Require explicit permission for a safe retry. Stop on recognized refusal signals
+  before considering a transient error. Respect the circuit cooldown.
+- Disabled process creation by default. Test doubles exercise the supervisor.
+- Adapted 70 scenarios for offline use and added nine regression tests.
+
+This is a breaking change to the previous distribution. The MIT license applies
+to the source included here. Historical files require separate review.
