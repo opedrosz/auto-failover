@@ -1,0 +1,11 @@
+
+include LICENSE README.md README.pt-BR.md CHANGELOG.md CONTRIBUTING.md SECURITY.md
+include API.md API.pt-BR.md ARCHITECTURE.md ARCHITECTURE.pt-BR.md sbom.cdx.json
+include example.py example_ledger.py
+recursive-include research *.md
+recursive-include tests *.py
+prune .git
+prune .github
+prune build
+prune dist
+global-exclude *.py[cod] *.db *.sqlite *.sqlite3 *.log

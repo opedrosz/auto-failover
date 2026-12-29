@@ -7,7 +7,7 @@
       "type": "library",
       "name": "auto-failover",
       "bom-ref": "auto-failover",
-      "version": "1.1.0-rc.1",
+      "version": "2.0.0-rc.1",
       "licenses": [
         {
           "license": {
@@ -15,14 +15,92 @@
           }
         }
       ],
-      "description": "Source only. Python standard library required. Runtime and CI tools are not bundled."
+      "description": "Supported source files only. Python 3.11+ standard library; zero runtime dependencies. Runtime and CI tools are not bundled."
     }
   },
-  "components": [],
+  "components": [
+    {
+      "type": "file",
+      "name": "failover_manager/__init__.py",
+      "bom-ref": "failover_manager/__init__.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a619b7a2f7324ddc331e29f80346b3eab2f0e04a0457e7d49159f71ebb9b018a"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "failover_manager/failover_manager.py",
+      "bom-ref": "failover_manager/failover_manager.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5e8040e2f506a47a0511aa2da980ec3977817b9b3e501e817a498f3bc64162cb"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "review_lab.py",
+      "bom-ref": "review_lab.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "feb269aa8b40515946253dd8971273d2bcd66f70f0d7451a2a60291deed3cd01"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "example.py",
+      "bom-ref": "example.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ce0ae72fdf385ca276bd6fc5c00d5b01368aa312fb2ace33013ea24f38489835"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    }
+  ],
   "dependencies": [
     {
       "ref": "auto-failover",
-      "dependsOn": []
+      "dependsOn": [
+        "failover_manager/__init__.py",
+        "failover_manager/failover_manager.py",
+        "review_lab.py",
+        "example.py"
+      ]
     }
   ]
 }

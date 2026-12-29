@@ -1,43 +1,90 @@
 # Architecture
 
-The public entry point is `failover_manager/failover_manager.py`. It uses only
-the standard library and keeps state inside one manager instance. Use one
-instance per sequential decision loop. There is no distributed coordination.
+[Português](ARCHITECTURE.pt-BR.md)
 
-| Input | Behavior |
-| --- | --- |
-| Unknown outcome, missing retry permission or attempt ≥ 6 | Suspend |
-| Recognized refusal, cancellation, security or authentication failure | Suspend |
-| Recognized timeout, connection loss, 429 or 5xx | Consider an explicitly allowed alternative |
-| No eligible alternative or every alternative in cooldown | Suspend |
+The supported surface is deliberately small: an offline decision policy
+(`failover_manager`), a synthetic evidence-review lab (`review_lab`), and
+an example. There is no I/O, network, process control, persistence, or
+provider integration. State lives inside one `FailoverManager` instance.
 
-The caller supplies a normalized error and the current alias. The classifier
-recognizes a limited set of strings. Treat ambiguous input as a reason to stop
-before calling the library. No endpoint is discovered. The first admitted
-alternative wins in input order. Circuit timing uses a monotonic clock.
-The caller owns retry budgets, cooldown across restarts, price verification,
-privacy controls and reconciliation before replay.
+## Decision flow
 
-## Data boundary
+```mermaid
+flowchart TD
+    A[Failure description] --> B{Blocking signal?<br/>refusal / security / auth /<br/>billing / manual cancel}
+    B -- yes --> S[Suspend]
+    B -- no --> C{Category}
+    C -- quota --> D{retry_safe and<br/>cost_authorized and<br/>allowed alternative?}
+    C -- transient 429/5xx/<br/>timeout/connection --> E{retry_safe and<br/>budget and allowed<br/>alternative?}
+    C -- other / unknown --> S
+    D -- no --> S
+    E -- no --> S
+    D -- yes --> F{Circuit breaker<br/>admits alternative?}
+    E -- yes --> F
+    F -- no --> S
+    F -- yes --> P[Propose alternative<br/>caller decides and dispatches]
+```
 
-The policy performs no I/O. The legacy examples can write JSON, checkpoints,
-event history or task context. Use only synthetic data, trusted identifiers
-without path separators and a new private scratch directory. Pass it explicitly
-as `base_dir` or set `AUTO_FAILOVER_BASE`. The fallback is `.auto-failover`
-relative to the current directory. Never use these examples to process
-untrusted paths, commands or production secrets. The validator is illustrative.
-The supervisor has no process factory by default. Its tests inject a mock.
-The test fixtures are deliberately isolated in `tests/fixtures.py`.
+Classification precedence is fixed: manual cancellation, refusal,
+security, expired credential, authentication, billing, quota, rate limit,
+request-shape problems (context/tools/model/config), then transient
+timeout/connection/5xx. Unknown or malformed input suspends. Status may
+be an int or a three-digit string; bool/float statuses are rejected.
+Text matching is whole-word/phrase based after accent normalization, so
+blocking substrings inside other words do not trigger false suspensions.
 
-## Migration and rollback
+## Circuit breaker
 
-This candidate narrows the old distribution to an offline example. It has no
-live adapter, project inventory, real provider table, launcher or automatic
-migration. Use a separate checkout. Do not reuse prior runtime directories.
-Test both documented commands before promotion. If a regression occurs, halt
-use of the candidate, preserve the private scratch directory when needed and
-restore a known reviewed build. Reverting a privacy fix could expose old content.
+```mermaid
+stateDiagram-v2
+    [*] --> Closed
+    Closed --> Closed: failure below threshold / success resets
+    Closed --> Open: threshold consecutive failures
+    Open --> HalfOpen: cooldown elapsed, one probe claimed
+    HalfOpen --> Closed: probe success recorded
+    HalfOpen --> Open: probe failure recorded or probe timeout
+```
 
-Em português, a aplicação deve confirmar que a execução terminou antes de
-autorizar uma nova tentativa. Diretórios de teste devem ser isolados e conter
-apenas dados fictícios. A decisão em memória não envia nada pela rede.
+The breaker is thread-safe within one process. After cooldown exactly
+one caller claims the half-open probe; concurrent callers are refused
+until the probe resolves or times out, and an abandoned probe reopens
+the circuit instead of admitting more work. There is no distributed
+coordination and no persistence across restarts: a restart forgets
+cooldowns, which the caller must treat as uncertain, not as cleanup.
+
+## Evidence custody in the lab
+
+```mermaid
+flowchart LR
+    T[Terminal state] --> V{Transport closed and<br/>zero in flight and<br/>runtime stopped and<br/>request+generation match?}
+    V -- no --> U[uncertain / blocked]
+    V -- yes --> R{Replay or<br/>stale generation?}
+    R -- yes --> U
+    R -- no --> D[Policy decision:<br/>proposal or blocked]
+```
+
+`DecisionReviewer` consumes each request/generation once per process and
+blocks older generations. Evidence is synthetic and caller-supplied; the
+lab is not an authorization authority, does not supervise processes, and
+its custody does not survive restart.
+
+## Boundaries and non-guarantees
+
+- A proposal is not authorization, dispatch, or proof of idempotence.
+- Exactly-once execution is not provided.
+- An allowed alternative is not cost authorization; quota switching
+  requires explicit `cost_authorized=True`.
+- The classifier is heuristic. Upstream systems must reject policy,
+  safety, and billing blocks even when phrased unfamiliarly.
+- Removed legacy modules are not supported and must not be reintroduced
+  without contracts and adversarial tests.
+
+## Optional effect ledger
+
+The policy and review lab remain independent of the SQLite ledger. Its sole
+transition is a durable reservation with uncertain outcome followed by a
+caller-verified terminal receipt. Once a reservation exists, another process
+cannot claim that ID. Looking up a committed record after a lost response
+returns the recorded evidence digest. Digest values identify caller-held
+artifacts. The ledger neither proves the external outcome nor resumes a side
+effect.

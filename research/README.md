@@ -1,17 +1,34 @@
-# ORION Research — AEGIS & Desktop Community
+# ORION Research — AEGIS & Desktop Decision-State Demonstrator
 
-[Português](README.pt-BR.md) · [Policy library](../README.md) · [Companion project](https://github.com/opedrosz/orion-resource-manager)
+[Português](README.pt-BR.md) · [Policy library](../README.md) ·
+[Companion project](https://github.com/opedrosz/orion-resource-manager)
 
-An offline decision review lab inspired by ORION Genesis security and native-application research. The new examples contain no private implementation, third-party code, operational adapters, model weights, hardware inventory or private logs. MIT covers these files. The public Auto Failover policy remains unchanged.
+Offline, synthetic, deterministic research examples. No private
+implementation, third-party code, operational adapters, model weights,
+hardware inventory, or private logs are included. MIT covers these files.
 
-## 1. AEGIS Research — evidence before retry
+## 1. AEGIS Research — evidence before retry (experimental)
 
-Failure classification is not authority to act. An HTTP transient error may justify considering a different worker only after confirmation that the previous operation stopped, replay is safe, the candidate is allowed, and retry limits permit it. A denial, uncertain transport or unconfirmed shutdown cannot be interpreted as success. Maintain a unique request identity and generation, and do not release a slot while cancellation or transport calls are outstanding. A restart is not evidence of cleanup.
+AEGIS Research is an experimental lab, **not a homologated security
+product or authorization authority**. Failure classification is not
+permission to act. A transient error may justify considering another
+worker only after the previous operation is confirmed stopped, replay is
+explicitly safe, the candidate is pre-approved, retry budget remains --
+and, for quota exhaustion, cost is explicitly authorized. An allowed
+alternative alone is not financial authorization.
 
-The example binds *synthetic evidence* to a generation and request. A terminal alone is insufficient: the sample requires an independently supplied runtime-stopped flag, confirmed transport closure and zero in-flight operations. Missing or mismatching evidence yields uncertain/blocked. Then the existing public failover policy returns a proposal for an eligible alternate; dispatch never occurs. The example is not a real authorization authority: a caller can fabricate the booleans. It does not supervise processes or persist a distributed latch.
+The lab binds synthetic evidence to request and generation. A terminal
+state alone is insufficient: transport must be closed, zero operations
+in flight, and runtime confirmed stopped. `DecisionReviewer` consumes
+each request/generation once per process and blocks replay and stale
+generations. Missing, mismatched, replayed, or stale evidence yields
+`uncertain/blocked`. A caller can fabricate every boolean; custody is
+in-memory and resets on restart, which is uncertainty, not cleanup. The
+lab proposes; it never dispatches.
 
 ```sh
 python -B review_lab.py
+python -B review_lab.py --case "cancel in flight"   # exit 2
 python -B -m unittest discover -s tests -v
 ```
 
@@ -20,41 +37,55 @@ python -B -m unittest discover -s tests -v
 | Transient + confirmed + repeat safe + approved | confirmed | proposal | 0 |
 | Runtime not stopped | uncertain | blocked | 2 |
 | Cancel in flight | uncertain | blocked | 2 |
-| Old generation | uncertain | blocked | 2 |
+| Stale generation | uncertain | blocked | 2 |
 | Refusal over transient | confirmed | blocked | 2 |
 | Repeat not safe | confirmed | blocked | 2 |
 | Alternative not approved | confirmed | blocked | 2 |
 
-`python -B review_lab.py --case "cancel in flight"` returns exit 2. The batch without a case returns 0 when the research run completes; each row retains its own outcome. This distinction avoids conflating a completed audit with successful authorization.
+The batch without `--case` returns 0 when the research run completes;
+each row retains its own outcome. A completed audit is not a successful
+authorization.
 
 ### Research checklist
 
-* Separate an issued cancel from an acknowledged cancel and a verified stop.
-* Tie approvals to immutable payload, purpose, scope and expiration; use one-time consumption and an independent authority.
-* Treat loopback, declarative permissions, Windows Job Objects and timeouts as separate controls; none is a complete sandbox. Verify owned process trees, sockets, and cleanup evidence independently.
-* Reject ambiguous identity, inherited credentials and unexpected remote fallback. Use minimum privileges and bound inputs. Keep sensitive information out of logs.
-* Demonstrate negative cases before enabling live execution. Fail closed if equivalent evidence cannot be recovered after an interruption.
+* Separate an issued cancel, an acknowledged cancel, and a verified stop.
+* Tie approvals to immutable payload, purpose, scope, and expiration;
+  one-time consumption and an independent authority for real systems.
+* Treat loopback, declarative permissions, OS job controls, and timeouts
+  as separate controls; none is a complete sandbox.
+* Reject ambiguous identity, inherited credentials, and unexpected
+  remote fallback. Keep sensitive information out of logs.
+* Demonstrate negative cases before enabling live execution. Fail closed
+  when equivalent evidence cannot be recovered after interruption.
 
-This is a defensive checklist, not a claim of platform-specific hardening. Real inter-process authority, durable custody across restarts, native job supervision and security review are independent gates.
+Real inter-process authority, durable custody across restarts, native job
+supervision, and security review are independent gates, none claimed here.
 
-## 2. Desktop Community — user-visible state
+## 2. Desktop Decision-State Demonstrator
 
-A community interface should represent facts rather than inferred success. Use an explicit uncertain state; do not let completion of a stream, accepted cancellation or an old callback implicitly unlock a session. A fresh request must not inherit an old terminal. Display whether an alternative is merely proposed or actually authorized. An interface must not be the sole authority for runtime admission.
-
-The static HTML report demonstrates these distinctions without requiring a desktop framework, provider or model:
+Formerly "Desktop Community" -- renamed because the deliverable is a
+static demonstrator of decision states, not a desktop product or
+community platform. Principles demonstrated: explicit `uncertain`
+state; stream completion, accepted cancellation, or an old callback must
+not implicitly unlock a session; a fresh request must not inherit an old
+terminal; proposed is not authorized; the interface is not the sole
+authority for admission.
 
 ```sh
 python -B review_lab.py --html decision-review.html
 ```
 
-Open the generated file locally in a browser. It contains a table with seven cases, no scripts, external resources, network requests, forms or live connection. It escapes rendered data, has a restrictive content security policy and refuses to overwrite an existing output file. It is an example report, **not Renaissance Desktop, native IPC, or an automated controller**.
+The generated file is a static table of the seven cases: no scripts,
+external resources, network requests, forms, or live connection. Data is
+escaped, the content security policy is restrictive, and existing files
+are never overwritten. It is **not a native desktop application, IPC
+layer, or automated controller**.
 
-For a future native UI, test generation-bound callbacks, stale terminals, cancellation during submission, incomplete streams, unknown errors and concurrent calls. A trustworthy native boundary commits the authoritative state before presenting closure; a disabled button is not enforcement. The local report provides an accessible baseline for discussing this contract, not a simulation of the operating system.
+## Provenance and contribution
 
-### Historical provenance
-
-December 2026 internal audits and founder-supplied logs informed this design: a simulation-only authenticated desktop session, successive fixes to terminal validation and cancellation custody, and a separate local build with 22 JS and 15 Rust tests reported passing after a syntax-only compatibility correction. Those are historical reports, not results of this repository. Native IPC, release build and live operation were not established by those reports. Selected source snapshots were reviewed for design concepts; their implementation and private evidence were not exported. The example here is independently reproducible and must not be represented as proof of AEGIS or the full Desktop.
-
-## Contribution ideas
-
-Add a negative fixture that exposes contradictory status/exit/evidence, describe the invariant, and show deterministic reproduction. For new UI examples, use mock state and no external resources. Never attach private logs, credentials, vulnerability details from unrelated software, or personal device telemetry.
+Design concepts were informed by internal ORION research; private
+implementation and evidence were not exported, and historical test
+reports from other builds are not results of this repository. Add
+negative fixtures with a stated invariant and deterministic reproduction.
+Never attach private logs, credentials, unrelated vulnerability details,
+or personal telemetry.
